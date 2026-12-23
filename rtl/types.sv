@@ -14,9 +14,9 @@ package types;
 
     typedef struct packed {
         logic write_enable;
-        reg_addr_t rd;     
-        reg_addr_t rs1;
-        reg_addr_t rs2;
+        logic[4:0] rd;     
+        logic[4:0] rs1;
+        logic[4:0] rs2;
         alu_mode_enum alu_mode;
     } ctrl_signal;
 
