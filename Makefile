@@ -1,6 +1,9 @@
 IVERILOG = iverilog
 VVP = vvp
-FLAGS = -g2012
+VERILATOR = verilator
+
+FLAGS = -g2012 -Wall
+LINT_FLAGS = --lint-only -Wall --timing
 
 RTL = \
 	rtl/types.sv \
@@ -23,5 +26,11 @@ regfile: $(RTL) $(TESTBENCHES)
 	$(IVERILOG) $(FLAGS) -s regfile_tb -o regfile_test $(RTL) verification/regfile_tb.sv
 	$(VVP) regfile_test
 
+lint:
+	$(VERILATOR) $(LINT_FLAGS) --top-module alu $(RTL)
+	$(VERILATOR) $(LINT_FLAGS) --top-module regfile $(RTL)
+
 clean:
 	rm -f *_test
+
+.PHONY: all clean lint $(TESTS)
