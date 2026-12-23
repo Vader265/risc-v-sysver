@@ -5,10 +5,7 @@ FLAGS = -g2012
 RTL = \
 	rtl/types.sv \
 	rtl/alu.sv \
-	rtl/regfile.sv \
-	rtl/control.sv \
-	rtl/cpu.sv \
-	rtl/memory.sv
+	rtl/regfile.sv
 
 TESTBENCHES = \
 	verification/alu_tb.sv \
