@@ -8,7 +8,10 @@ LINT_FLAGS = --lint-only -Wall --timing
 RTL = \
 	rtl/types.sv \
 	rtl/alu.sv \
-	rtl/regfile.sv
+	rtl/regfile.sv \
+	rtl/memory.sv \
+	rtl/adder.sv \
+	rtl/shift12.sv
 
 TESTBENCHES = \
 	verification/alu_tb.sv \
@@ -29,6 +32,9 @@ regfile: $(RTL) $(TESTBENCHES)
 lint:
 	$(VERILATOR) $(LINT_FLAGS) --top-module alu $(RTL)
 	$(VERILATOR) $(LINT_FLAGS) --top-module regfile $(RTL)
+	$(VERILATOR) $(LINT_FLAGS) --top-module memory $(RTL)
+	$(VERILATOR) $(LINT_FLAGS) --top-module adder $(RTL)
+	$(VERILATOR) $(LINT_FLAGS) --top-module shift12 $(RTL)
 
 clean:
 	rm -f *_test
