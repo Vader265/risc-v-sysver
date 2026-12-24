@@ -3,7 +3,7 @@ module alu
 (
     input   logic [31:0]    a1,
     input   logic [31:0]    a2,
-    alu_mode_enum           mode,
+    alu_mode_t              mode,
     output  logic [31:0]    result
 );
 

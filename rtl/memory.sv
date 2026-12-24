@@ -2,7 +2,8 @@ module memory
     import types::*;
     #(
         parameter ADDR_WIDTH = 10,
-        parameter BITS = 8
+        parameter BITS = 8,
+        parameter INS = 0
     )
 (
     input   logic                       reset,
@@ -17,8 +18,12 @@ module memory
     parameter SIZE = 2 ** ADDR_WIDTH;
     logic [BITS-1:0] mem [SIZE-1:0];
 
+    initial begin
+        if (INS) $readmemh("program.hex", mem);
+    end
+
     always_ff @(posedge clk or negedge reset) begin
-        if (!reset) begin
+        if (!reset & !INS) begin
             integer i;
             for (i = 0; i < SIZE; i = i + 1) mem[i] <= {BITS{1'b0}};
         end else begin

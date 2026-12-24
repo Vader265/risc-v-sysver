@@ -3,14 +3,14 @@ module alu_tb
 ();
     logic [31:0]    a1;
     logic [31:0]    a2;
-    alu_mode_enum       mode;
+    alu_mode_t      mode;
     logic [31:0]    result;
 
     alu alu1(.a1(a1), .a2(a2), .mode(mode), .result(result));
 
     parameter DISPLAY_SUCCESS = 0;
 
-    task run_test(input string name, input int in1, input int in2, input alu_mode_enum test_mode, input int expected, inout int pass, inout int total);
+    task run_test(input string name, input int in1, input int in2, input alu_mode_t test_mode, input int expected, inout int pass, inout int total);
         total = total + 1;
         pass = pass + 1;
         a1 = in1;
