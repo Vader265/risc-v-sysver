@@ -3,7 +3,7 @@ module alu
 (
     input   logic [31:0]    a1,
     input   logic [31:0]    a2,
-    alu_mode_enum           mode,
+    alu_mode_t              mode,
     output  logic [31:0]    result
 );
 
@@ -17,8 +17,9 @@ module alu
             LEF: result = a1 << a2[4:0];
             RSE: result = $signed(a1) >>> a2[4:0];
             RZE: result = a1 >> a2[4:0];
-            LTS: result = $signed(a1) < $signed(a2);
-            LTU: result = a1 < a2;
+            LTS: result = {{31{1'b0}}, $signed(a1) < $signed(a2)};
+            LTU: result = {{31{1'b0}}, a1 < a2};
+            default: result = 32'b0;
         endcase
     end
 
