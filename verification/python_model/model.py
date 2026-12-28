@@ -5,16 +5,18 @@ Python RISC-V RV32I subset emulator to check against RTL core.
 from abc import ABC, abstractmethod
 
 class Memory:
-    def __init__(self, size: int, width: int):
+    def __init__(self, size: int, width: int, zero_zero: bool = False):
         self.data = [0] * size
         self.size = size
         self.width = width
-        self.mask = (2 ** self.width - 1)
+        self.mask = 0xffffffff
+        self.zero_zero = zero_zero
 
     def write(self, addr: int, data: int):
         self.data[addr % self.size] = data & self.mask
 
     def read(self, addr: int) -> int:
+        if self.zero_zero and addr == 0: return 0
         return self.data[addr % self.size] & self.mask
 
 
@@ -22,9 +24,9 @@ class Memory:
 class CPU:
     def __init__(self, size: int = 1024):
         self.pc = 0
-        self.R = Memory(32, 32)         # registers
-        self.ins = Memory(size, 32)     # instruction mem
-        self.data = Memory(size, 32)    # data mem
+        self.R = Memory(32, 32, zero_zero = True)           # registers
+        self.ins = Memory(size, 32)                         # instruction mem
+        self.data = Memory(size, 32)                        # data mem
         self.active = False
 
     def start(self):
@@ -32,10 +34,11 @@ class CPU:
         while self.active:
             self.execute()
 
-    def execute(self):
+    def execute(self) -> Instruction | None:
         try:
             next_instruction = Instruction.decode(self.ins.read(self.pc // 4), self)
             next_instruction.execute()
+            return next_instruction
         except InvalidInstructionError as e:
             self.active = False
             if e.instruction != 0:
@@ -68,13 +71,20 @@ def rze(i: int, amount: int):
     i >>= amount
     return i
 
+# convert 32-bit to signed for comparison
+def to_signed(value: int) -> int:
+    value &= 0xffffffff
+    if value & 0x80000000:
+        return value - 0x100000000
+    return value
+
 
 class Instruction(ABC):
 
     instruction: int
 
     @staticmethod
-    def decode(instruction: int, cpu: CPU) -> "Instruction":
+    def decode(instruction: int, cpu: CPU | None = None) -> "Instruction":
         opcode = instruction & 0b1111111
         if opcode == 0b011_0011:
             return R_type(instruction, cpu)
@@ -141,13 +151,13 @@ class R_type(Instruction):
             elif self.funct3 == 0b100:
                 cpu.R.write(rd, cpu.R.read(rs1) ^ cpu.R.read(rs2))
             elif self.funct3 == 0b001:
-                cpu.R.write(rd, cpu.R.read(rs1) << cpu.R.read(rs2))
+                cpu.R.write(rd, cpu.R.read(rs1) << (cpu.R.read(rs2) & 0x1f))
             elif self.funct3 == 0b101:
                 cpu.R.write(rd, rze(cpu.R.read(rs1), cpu.R.read(rs2)))
-            elif self.funct3 == 0b010:  # unsigned
-                cpu.R.write(rd,  1 * ((cpu.R.read(rs1) & 0xffffffff) < (cpu.R.read(rs2)) & 0xffffffff))
-            elif self.funct3 == 0b011:  # signed
-                cpu.R.write(rd,  1 * (cpu.R.read(rs1) < cpu.R.read(rs2)))
+            elif self.funct3 == 0b010:  # signed
+                cpu.R.write(rd,  1 * (to_signed(cpu.R.read(rs1)) < to_signed(cpu.R.read(rs2))))
+            elif self.funct3 == 0b011:  # unsigned
+                cpu.R.write(rd, 1 * ((cpu.R.read(rs1) & 0xffffffff) < (cpu.R.read(rs2) & 0xffffffff)))
         else:
             raise InvalidInstructionError(self.instruction)
         cpu.pc += 4
