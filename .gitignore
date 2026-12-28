@@ -2,3 +2,9 @@ learning
 *_test
 *.vcd
 __pycache__
+*.xml
+venv
+sim_build
+*.pyi
+typings
+copra_stubs.py

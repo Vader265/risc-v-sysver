@@ -30,13 +30,16 @@ class CPU:
     def start(self):
         self.active = True
         while self.active:
-            try:
-                next_instruction = Instruction.decode(self.ins.read(self.pc // 4), self)
-                next_instruction.execute()
-            except InvalidInstructionError as e:
-                cpu.active = False
-                if e.instruction != 0:
-                    raise e
+            self.execute()
+
+    def execute(self):
+        try:
+            next_instruction = Instruction.decode(self.ins.read(self.pc // 4), self)
+            next_instruction.execute()
+        except InvalidInstructionError as e:
+            self.active = False
+            if e.instruction != 0:
+                raise e
 
 
 def extract_bit_ranges(instruction: int, ranges: list[tuple[int, int]]):
@@ -68,6 +71,8 @@ def rze(i: int, amount: int):
 
 class Instruction(ABC):
 
+    instruction: int
+
     @staticmethod
     def decode(instruction: int, cpu: CPU) -> "Instruction":
         opcode = instruction & 0b1111111
@@ -81,14 +86,17 @@ class Instruction(ABC):
 
 
 class InvalidInstructionError(Exception):
-    def __init__(self, instruction: int) -> None:
+    def __init__(self, instruction: int | None = None) -> None:
         self.instruction = instruction
-        super().__init__("Invalid instruction " + format(instruction, "032b"))
+        if instruction:
+            super().__init__("Invalid instruction " + format(instruction, "032b"))
+        else:
+            super().__init__("Invalid instruction")
 
 
 class R_type(Instruction):
 
-    def __init__(self, instruction: int, cpu: CPU):
+    def __init__(self, instruction: int, cpu: CPU | None = None):
         self.instruction = instruction
         exts = extract_bit_ranges(instruction,
             [
@@ -112,6 +120,7 @@ class R_type(Instruction):
     
     def execute(self):
         cpu = self.cpu
+        if not cpu: return
         rs1 = self.rs1
         rs2 = self.rs2
         rd = self.rd

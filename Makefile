@@ -16,6 +16,17 @@ RTL = \
 	rtl/cpu.sv \
 	rtl/shift12.sv
 
+# COCOTB
+SIM = icarus
+TOPLEVEL_LANG = verilog
+VERILOG_SOURCES = $(RTL)
+COCOTB_TOPLEVEL = cpu
+COCOTB_TEST_MODULES = copra.integration.autostub,verify
+WAVES = 1
+
+export COPRA_STUB_DIR = $(PWD)/typings
+export PYTHONPATH := $(PWD)/verification/python_model:$(PYTHONPATH)
+
 TESTBENCHES = \
 	verification/alu_tb.sv \
 	verification/cpu_tb.sv \
@@ -47,7 +58,6 @@ lint:
 	$(VERILATOR) $(LINT_FLAGS) --top-module we_reg $(RTL)
 	$(VERILATOR) $(LINT_FLAGS) --top-module cpu $(RTL)
 
-clean:
-	rm -f *_test
+.PHONY: all lint $(TESTS)
 
-.PHONY: all clean lint $(TESTS)
+include $(shell cocotb-config --makefiles)/Makefile.sim
