@@ -1,0 +1,158 @@
+"""
+Python RISC-V RV32I subset emulator to check against RTL core.
+"""
+
+from abc import ABC, abstractmethod
+
+class Memory:
+    def __init__(self, size: int, width: int):
+        self.data = [0] * size
+        self.size = size
+        self.width = width
+        self.mask = (2 ** self.width - 1)
+
+    def write(self, addr: int, data: int):
+        self.data[addr % self.size] = data & self.mask
+
+    def read(self, addr: int) -> int:
+        return self.data[addr % self.size] & self.mask
+
+
+# Stores CPU state
+class CPU:
+    def __init__(self, size: int = 1024):
+        self.pc = 0
+        self.R = Memory(32, 32)         # registers
+        self.ins = Memory(size, 32)     # instruction mem
+        self.data = Memory(size, 32)    # data mem
+        self.active = False
+
+    def start(self):
+        self.active = True
+        while self.active:
+            try:
+                next_instruction = Instruction.decode(self.ins.read(self.pc // 4), self)
+                next_instruction.execute()
+            except InvalidInstructionError as e:
+                cpu.active = False
+                if e.instruction != 0:
+                    raise e
+
+
+def extract_bit_ranges(instruction: int, ranges: list[tuple[int, int]]):
+    result: list[int] = []
+    for r in ranges:
+        msb, lsb = r
+        ext = instruction >> lsb
+        ext &= (2 ** (msb - lsb + 1) - 1)   # mask of all 1s
+        result.append(ext)
+    return result
+
+
+# right shift (sign extend)
+def rse(i: int, amount: int):
+    amount &= 0x1f          # only five bits
+    sign: int = i & 2 ** 31
+    e = rze(i, amount)
+    if sign:
+        e |= ((2 ** (amount + 1) - 1) << (31 - amount))
+    return e
+
+# right shift (zero extend)
+def rze(i: int, amount: int):
+    amount &= 0x1f      # only five bits
+    i &= 2 ** 32 - 1    # get 32 bits
+    i >>= amount
+    return i
+
+
+class Instruction(ABC):
+
+    @staticmethod
+    def decode(instruction: int, cpu: CPU) -> "Instruction":
+        opcode = instruction & 0b1111111
+        if opcode == 0b011_0011:
+            return R_type(instruction, cpu)
+        raise InvalidInstructionError(instruction)
+
+    @abstractmethod
+    def execute(self):
+        ...
+
+
+class InvalidInstructionError(Exception):
+    def __init__(self, instruction: int) -> None:
+        self.instruction = instruction
+        super().__init__("Invalid instruction " + format(instruction, "032b"))
+
+
+class R_type(Instruction):
+
+    def __init__(self, instruction: int, cpu: CPU):
+        self.instruction = instruction
+        exts = extract_bit_ranges(instruction,
+            [
+                (31, 25),
+                (24, 20),
+                (19, 15),
+                (14, 12),
+                (11, 7),
+                (6, 0)
+            ]
+        )
+        # print(list(map(lambda x: "{0:b}".format(x), exts)))
+        self.funct7 = exts[0]
+        self.rs2 = exts[1]
+        self.rs1 = exts[2]
+        self.funct3 = exts[3]
+        self.rd = exts[4]
+        self.opcode = exts[5]
+
+        self.cpu = cpu
+    
+    def execute(self):
+        cpu = self.cpu
+        rs1 = self.rs1
+        rs2 = self.rs2
+        rd = self.rd
+        if self.funct7 == 0b010_0000:
+            if self.funct3 == 0:        # subtract
+                cpu.R.write(rd, cpu.R.read(rs1) - cpu.R.read(rs2))
+            elif self.funct3 == 0b101:  # right shift sign extend
+                cpu.R.write(rd, rse(cpu.R.read(rs1), cpu.R.read(rs2)))
+            else:
+                raise InvalidInstructionError(self.instruction)
+        elif self.funct7 == 0:
+            if self.funct3 == 0b000:
+                cpu.R.write(rd, cpu.R.read(rs1) + cpu.R.read(rs2))
+            elif self.funct3 == 0b111:
+                cpu.R.write(rd, cpu.R.read(rs1) & cpu.R.read(rs2))
+            elif self.funct3 == 0b110:
+                cpu.R.write(rd, cpu.R.read(rs1) | cpu.R.read(rs2))
+            elif self.funct3 == 0b100:
+                cpu.R.write(rd, cpu.R.read(rs1) ^ cpu.R.read(rs2))
+            elif self.funct3 == 0b001:
+                cpu.R.write(rd, cpu.R.read(rs1) << cpu.R.read(rs2))
+            elif self.funct3 == 0b101:
+                cpu.R.write(rd, rze(cpu.R.read(rs1), cpu.R.read(rs2)))
+            elif self.funct3 == 0b010:  # unsigned
+                cpu.R.write(rd,  1 * ((cpu.R.read(rs1) & 0xffffffff) < (cpu.R.read(rs2)) & 0xffffffff))
+            elif self.funct3 == 0b011:  # signed
+                cpu.R.write(rd,  1 * (cpu.R.read(rs1) < cpu.R.read(rs2)))
+        else:
+            raise InvalidInstructionError(self.instruction)
+        cpu.pc += 4
+
+
+if __name__ == "__main__":
+    cpu = CPU()
+
+    # test program
+    cpu.R.write(0, 10)
+    # sub 2, 1, 0
+    cpu.ins.write(0, 0b0100000_00000_00001_000_00010_0110011)
+
+    cpu.start()
+        
+    assert(cpu.R.read(2) == -10 & cpu.R.mask)
+    print("Success!")

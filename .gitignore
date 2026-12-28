@@ -1,3 +1,4 @@
 learning
 *_test
 *.vcd
+__pycache__
