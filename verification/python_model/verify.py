@@ -18,6 +18,7 @@ else:
 INSTR_LEN = int(os.getenv("INSTR_LEN", "100"))
 MAX_SEED = int(os.getenv("MAX_SEED", "100"))
 CLOCK_PERIOD = int(os.getenv("CLOCK_PERIOD", "5"))
+RANDOMISE_REG = os.getenv("RANDOMISE_REG", "") == "TRUE"
 
 class InsType(Enum):
     R = 0
@@ -36,7 +37,7 @@ if len(allowed) == 0:
     raise Exception("Please specify allowed instruction types, e.g. ALLOWED=r, ALLOWED=rbi, ...")
 
 
-def generate_random_instruction(rng: random.Random) -> model.Instruction:
+def generate_random_instruction(rng: random.Random, cpu: model.CPU) -> model.Instruction:
     chosen_type = rng.choice(allowed)
     match chosen_type:
         case InsType.R:
@@ -56,7 +57,7 @@ def generate_random_instruction(rng: random.Random) -> model.Instruction:
                             (rs2 << 20) + \
                             (funct7 << 25)
 
-            return model.R_type(instruction)
+            return model.R_type(instruction, cpu)
         
         # case InsType.I:
         #     pass
@@ -72,11 +73,23 @@ def generate_random_instruction(rng: random.Random) -> model.Instruction:
             raise model.InvalidInstructionError()
 
 
-def states_match(cpu: model.CPU, dut: DUT) -> bool:
+def randomise_registers(rng: random.Random, cpu: model.CPU, dut: DUT):
+    reg = cast(ArrayObject[LogicArray, LogicArrayObject], getattr(dut.rg, "register"))
+    for i in range(1, 32):
+        v = rng.randint(0, 31)
+        reg[i].value = v
+        cpu.R.write(i, v)
+
+
+def states_match(cpu: model.CPU, dut: DUT, last_instruction: model.Instruction | None) -> bool:
     # check registers
     reg = cast(ArrayObject[LogicArray, LogicArrayObject], getattr(dut.rg, "register"))
     for i in range(32):
-        if reg[i].value != cpu.R.read(i) & 0xffffffff: return False
+        if (reg[i].value.to_unsigned() & 0xffffffff) != (cpu.R.read(i) & 0xffffffff): 
+            if last_instruction: cocotb.log.info(f"Failure after: {vars(last_instruction)}")
+            cocotb.log.info(f"Model registers: {[cpu.R.read(i) for i in range(32)]}")
+            cocotb.log.info(f"- Sim registers: {[reg[i].value.to_unsigned() for i in range(32)]}")
+            return False
     return True
 
 
@@ -89,15 +102,21 @@ async def reset(dut: DUT):
     await Timer(CLOCK_PERIOD, "ns")
     dut.reset.value = 1
 
+
 # Test
 @cocotb.test()
 @cocotb.parametrize(seed=range(MAX_SEED))
 async def random_tests(dut: DUT, seed: int):
     rng = random.Random(seed)
     cpu = model.CPU()
+
+    await reset(dut)
+    if RANDOMISE_REG:
+        randomise_registers(rng, cpu, dut)
+
     instructions: list[model.Instruction] = []
     for _ in range(INSTR_LEN):
-        instructions.append(generate_random_instruction(rng))
+        instructions.append(generate_random_instruction(rng, cpu))
 
     for i in range(len(instructions)):
         instruction = instructions[i]
@@ -106,9 +125,8 @@ async def random_tests(dut: DUT, seed: int):
         mem[i].value = instruction.instruction
 
     # Run generated instructions
-    await reset(dut)
     for i in range(len(instructions)):
-        cpu.execute()
+        last_instruction = cpu.execute()
 
         # clock cycle, long enough to settle
         await Timer(CLOCK_PERIOD, "ns")
@@ -116,4 +134,4 @@ async def random_tests(dut: DUT, seed: int):
         await Timer(CLOCK_PERIOD, "ns")
         dut.clk.value = 0
 
-        assert states_match(cpu, dut)
+        assert states_match(cpu, dut, last_instruction)
