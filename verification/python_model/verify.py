@@ -28,17 +28,39 @@ class InsType(Enum):
     J = 4
     U = 5
 
+class IType(Enum):
+    ARITHMETIC = 0
+    MEMORY = 1
+    CONTROL = 2
+    OTHER = 3
+
 ins_types = ["r", "i", "s", "b", "j", "u"]
-allowed = list(map(
+ALLOWED = list(map(
     lambda x: InsType(ins_types.index(x)),
     filter(lambda x: x in ins_types, {c for c in os.getenv("ALLOWED", "").lower()})))
 
-if len(allowed) == 0:
+
+i_types = ["a", "m", "c", "o"]
+IALLOWED = list(map(
+    lambda x: IType(i_types.index(x)),
+    filter(lambda x: x in i_types, {c for c in os.getenv("IALLOWED", "").lower()}))) if os.getenv("IALLOWED", "") else []
+
+if len(ALLOWED) == 0:
     raise Exception("Please specify allowed instruction types, e.g. ALLOWED=r, ALLOWED=rbi, ...")
+elif InsType.I in ALLOWED and len(IALLOWED) == 0:
+    raise Exception("""Please specify allowed types of I-type instruction, e.g. IALLOWED=a, IALLOWED=amco, ...
+    - a: arithmetic
+    - m: memory
+    - c: control
+    - o: other""")
+
+cocotb.log.info(f"Allowed types: {ALLOWED}")
+if len(IALLOWED) != 0 and InsType.I in ALLOWED:
+    cocotb.log.info(f"Allowed I-types: {IALLOWED}")
 
 
 def generate_random_instruction(rng: random.Random, cpu: model.CPU) -> model.Instruction:
-    chosen_type = rng.choice(allowed)
+    chosen_type = rng.choice(ALLOWED)
     match chosen_type:
         case InsType.R:
             opcode = 0b011_0011
@@ -59,8 +81,31 @@ def generate_random_instruction(rng: random.Random, cpu: model.CPU) -> model.Ins
 
             return model.R_type(instruction, cpu)
         
-        # case InsType.I:
-        #     pass
+        case InsType.I:
+            opcodes = {
+                IType.ARITHMETIC:   0b001_0011,
+                IType.MEMORY:       0b000_0011,
+                IType.CONTROL:      0b110_0111,
+                IType.OTHER:        0b111_0011
+            }
+            opcode = opcodes[rng.choice(IALLOWED)]
+            rs1 = rng.randint(0, 31)
+            rd = rng.randint(0, 31)
+            funct3 = rng.randint(0, 7)
+            if funct3 == 0b001:
+                imm = rng.randint(0, 31)
+            elif funct3 == 0b101:
+                imm = rng.randint(0, 31) + ((rng.randint(0, 1) * 0b010_0000) << 5)  # 20 bit shift will put it in expected pos 25
+            else: imm = rng.randint(0, 0xfff)   # random 12 bits
+
+            instruction = opcode + \
+                            (rd << 7) + \
+                            (funct3 << 12) + \
+                            (rs1 << 15) + \
+                            (imm << 20)
+
+            return model.I_type(instruction, cpu)
+        
         # case InsType.S:
         #     pass
         # case InsType.B:
@@ -76,7 +121,7 @@ def generate_random_instruction(rng: random.Random, cpu: model.CPU) -> model.Ins
 def randomise_registers(rng: random.Random, cpu: model.CPU, dut: DUT):
     reg = cast(ArrayObject[LogicArray, LogicArrayObject], getattr(dut.rg, "register"))
     for i in range(1, 32):
-        v = rng.randint(0, 31)
+        v = rng.randint(0, 0xffffffff)
         reg[i].value = v
         cpu.R.write(i, v)
 
@@ -107,6 +152,7 @@ async def reset(dut: DUT):
 @cocotb.test()
 @cocotb.parametrize(seed=range(MAX_SEED))
 async def random_tests(dut: DUT, seed: int):
+
     rng = random.Random(seed)
     cpu = model.CPU()
 

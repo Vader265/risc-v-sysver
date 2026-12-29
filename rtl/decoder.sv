@@ -46,12 +46,12 @@ module decoder
     task I_type(ins_type_t i);
         ctrl.alu_mode = alu_mode_t'({1'b0, ins_i.funct3});
         // manage duplicate funct3
-        if (instruction[31:25] == 7'b0100000) ctrl.alu_mode = RSE;
+        if (ins_i.funct3 == 3'b101 && instruction[31:25] == 7'b0100000) ctrl.alu_mode = RSE;
         case(i)
             ARITHMETIC: begin
                 ctrl.alu1_in = A1_RG1;
                 ctrl.alu2_in = A2_IMM;
-                ctrl.imm = {{20{ins_i.imm[11]}}, ins_i.imm};
+                ctrl.imm = {{20{ins_i.imm[11]}}, ins_i.imm};    // sign-extended immediate
                 ctrl.reg_in = REG_ALU;
                 ctrl.we.rg = 1;
             end
