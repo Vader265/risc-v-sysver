@@ -102,25 +102,29 @@ module cpu
     );
 
     // INS is 1 so it reads data
-    memory #(ADDR_WIDTH, 32, 1) ins_mem
+    memory #(ADDR_WIDTH, 1) ins_mem
     (
         .reset(reset),
         .clk(clk),
         .write_enable(1'b0),     // no we for ins mem yet
         .write_data(32'b0),
         .write_loc({ADDR_WIDTH{1'b0}}),
-        .read_loc(pc_out[ADDR_WIDTH+1:2]),  // byte to word addr
+        .write_lanes(4'b0),
+        .read_loc(pc_out[ADDR_WIDTH-1:0]),
+        .read_lanes(4'b1111),   // always read entire word
         .out(ins_out)
     );
 
-    memory #(ADDR_WIDTH, 32) ram
+    memory #(ADDR_WIDTH) ram
     (
         .reset(reset),
         .clk(clk),
         .write_enable(ctrl.we.ram),
         .write_data(rg2_out),
-        .write_loc(alu_out[ADDR_WIDTH+1:2]),    // byte to word addr
-        .read_loc(alu_out[ADDR_WIDTH+1:2]),     // byte to word addr
+        .write_loc(alu_out[ADDR_WIDTH-1:0]),
+        .write_lanes(ctrl.ram_wlanes),
+        .read_loc(alu_out[ADDR_WIDTH-1:0]), 
+        .read_lanes(ctrl.ram_rlanes),
         .out(ram_out)
     );
 

@@ -164,11 +164,13 @@ async def random_tests(dut: DUT, seed: int):
     for _ in range(INSTR_LEN):
         instructions.append(generate_random_instruction(rng, cpu))
 
+    mem = cast(ArrayObject[LogicArray, LogicArrayObject], getattr(dut.ins_mem, "mem"))
     for i in range(len(instructions)):
         instruction = instructions[i]
-        cpu.ins.write(i, instruction.instruction)
-        mem = cast(ArrayObject[LogicArray, LogicArrayObject], getattr(dut.ins_mem, "mem"))
-        mem[i].value = instruction.instruction
+        cpu.ins.write(i * 4, instruction.instruction)
+
+        for j in range(4):
+            mem[i*4 + j].value = cpu.ins.read(i*4 + j, 0b1000)  
 
     # Run generated instructions
     for i in range(len(instructions)):
