@@ -4,20 +4,46 @@ Python RISC-V RV32I subset emulator to check against RTL core.
 
 from abc import ABC, abstractmethod
 from typing import Callable
+from math import log2
 
 class Memory:
-    def __init__(self, size: int, width: int, zero_zero: bool = False):
+    def __init__(self, size: int, width: int):
         self.data = [0] * size
         self.size = size
         self.width = width
         self.mask = 0xffffffff
-        self.zero_zero = zero_zero
+
+    def write(self, addr: int, data: int, write_lanes: int = 0xf):
+        wl = lane_bools(write_lanes)
+        d = extract_bit_ranges(data, [(i * 8 + 7, i * 8) for i in range(4)])
+        for i in range(4):
+            if wl[i] and self.size > addr + i:
+                self.data[addr + i] = d[i]
+
+    def read(self, addr: int, read_lanes: int = 0xf) -> int:
+        result = 0
+        rl = lane_bools(read_lanes)
+        for i in range(4):
+            if rl[i]:
+                if self.size > addr + i:
+                    result |= self.data[addr + i] << i * 8
+                else: raise Exception("Read lanes exceed memory bound")
+
+        return result & self.mask
+
+
+class RegFile:
+    def __init__(self, size: int, width: int):
+        self.data = [0] * size
+        self.size = size
+        self.width = width
+        self.mask = 0xffffffff
 
     def write(self, addr: int, data: int):
         self.data[addr % self.size] = data & self.mask
 
     def read(self, addr: int) -> int:
-        if self.zero_zero and addr == 0: return 0
+        if addr == 0: return 0
         return self.data[addr % self.size] & self.mask
 
 
@@ -25,9 +51,9 @@ class Memory:
 class CPU:
     def __init__(self, size: int = 1024):
         self.pc = 0
-        self.R = Memory(32, 32, zero_zero = True)           # registers
-        self.ins = Memory(size, 32)                         # instruction mem
-        self.data = Memory(size, 32)                        # data mem
+        self.R = RegFile(32, 32)        # registers
+        self.ins = Memory(size, 8)      # instruction mem
+        self.data = Memory(size, 8)     # data mem
         self.active = False
 
     def start(self):
@@ -37,13 +63,21 @@ class CPU:
 
     def execute(self) -> Instruction | None:
         try:
-            next_instruction = Instruction.decode(self.ins.read(self.pc // 4), self)
+            next_instruction = Instruction.decode(self.ins.read(self.pc), self)
             next_instruction.execute()
             return next_instruction
         except InvalidInstructionError as e:
             self.active = False
             if e.instruction != 0:
                 raise e
+
+
+def lane_bools(b: int) -> list[bool]:
+    if b == 0: return [False]
+    ranges = [(i, i) for i in range(int(log2(b)) + 1)][::-1]
+    result = list(map(bool, extract_bit_ranges(b, ranges)))
+    while len(result) < 4: result = [False] + result
+    return result
 
 
 def extract_bit_ranges(instruction: int, ranges: list[tuple[int, int]]):

@@ -26,13 +26,13 @@ module decoder
         OTHER
     } ins_type_t;
 
-    task increment_pc();
+    task automatic increment_pc();
         ctrl.pc_add1_in = PCA1_PC;
         ctrl.pc_add2_in = PCA2_4;
         ctrl.we.pc = 1;
     endtask
 
-    task R_type();
+    task automatic R_type();
         ctrl.alu_mode = alu_mode_t'(ins_r.funct3);
         // manage duplicate funct3
         if (ins_r.funct7 == 7'b0100000) ctrl.alu_mode = alu_mode_t'(ins_r.funct3[0] ? RSE : SUB);
@@ -43,7 +43,7 @@ module decoder
         increment_pc();
     endtask
 
-    task I_type(ins_type_t i);
+    task automatic I_type(ins_type_t i);
         ctrl.alu_mode = alu_mode_t'({1'b0, ins_i.funct3});
         // manage duplicate funct3
         if (ins_i.funct3 == 3'b101 && instruction[31:25] == 7'b0100000) ctrl.alu_mode = RSE;
@@ -68,17 +68,17 @@ module decoder
         increment_pc();
     endtask
 
-    task S_type();
+    task automatic S_type();
     endtask
 
-    task B_type();
+    task automatic B_type();
     endtask
 
-    task J_type();
+    task automatic J_type();
         ctrl.we.rg = & alu_out; // use the pin to stop complaint
     endtask
 
-    task U_type();
+    task automatic U_type();
     endtask
 
     always_comb begin

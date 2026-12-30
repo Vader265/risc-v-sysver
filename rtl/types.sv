@@ -33,7 +33,9 @@ package types;
         pc_add1_in_t    pc_add1_in;
         pc_add2_in_t    pc_add2_in;
         alu_mode_t      alu_mode;
-        logic           clr_zero;   // for JALR
+        logic           clr_zero;       // for JALR
+        logic [3:0]     ram_wlanes; 
+        logic [3:0]     ram_rlanes; 
     } ctrl_signal_t;
 
     typedef struct packed {
