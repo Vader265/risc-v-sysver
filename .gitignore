@@ -5,6 +5,7 @@ __pycache__
 *.xml
 venv
 sim_build
+test_build
 *.pyi
 typings
 copra_stubs.py
