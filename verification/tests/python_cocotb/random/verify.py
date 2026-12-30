@@ -6,7 +6,7 @@ from cocotb.triggers import Timer
 from typing import TYPE_CHECKING, Any, cast
 import random
 from enum import Enum
-import model
+import verification.python_model.model as model
 
 if TYPE_CHECKING:  
     from copra_stubs import Cpu as DUT

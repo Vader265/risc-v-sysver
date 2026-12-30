@@ -27,27 +27,30 @@ COCOTB_RESULTS_FILE=test_results/results.xml
 WAVES = 1
 
 export COPRA_STUB_DIR = $(PWD)/typings
-export PYTHONPATH := $(PWD)/verification/python_model:$(PYTHONPATH)
+export PYTHONPATH := $(PWD)/verification/tests/python_cocotb/random:$(PWD)/verification/tests/python_cocotb/unit:$(PYTHONPATH)
 
 TESTBENCHES = \
-	verification/tests/alu_tb.sv \
-	verification/tests/cpu_tb.sv \
-	verification/tests/regfile_tb.sv
+	verification/tests/sv_tb/alu_tb.sv \
+	verification/tests/sv_tb/cpu_tb.sv \
+	verification/tests/sv_tb/regfile_tb.sv
 
 TESTS = alu regfile cpu
 
-all: $(TESTS)
+first:
+	echo Please specify target: sim, sv, lint, cocotbunit
+
+sv: $(TESTS)
 
 alu: $(RTL) $(TESTBENCHES)
-	$(IVERILOG) $(FLAGS) -s alu_tb -o $(DEST)/alu_test $(RTL) verification/tests/alu_tb.sv
+	$(IVERILOG) $(FLAGS) -s alu_tb -o $(DEST)/alu_test $(RTL) verification/tests/sv_tb/alu_tb.sv
 	$(VVP) $(DEST)/alu_test
 
 regfile: $(RTL) $(TESTBENCHES)
-	$(IVERILOG) $(FLAGS) -s regfile_tb -o $(DEST)/regfile_test $(RTL) verification/tests/regfile_tb.sv
+	$(IVERILOG) $(FLAGS) -s regfile_tb -o $(DEST)/regfile_test $(RTL) verification/tests/sv_tb/regfile_tb.sv
 	$(VVP) $(DEST)/regfile_test
 
 cpu: $(RTL) $(TESTBENCHES)
-	$(IVERILOG) $(FLAGS) -s cpu_tb -o $(DEST)/cpu_test $(RTL) verification/tests/cpu_tb.sv
+	$(IVERILOG) $(FLAGS) -s cpu_tb -o $(DEST)/cpu_test $(RTL) verification/tests/sv_tb/cpu_tb.sv
 	$(VVP) $(DEST)/cpu_test
 
 lint:
@@ -60,6 +63,9 @@ lint:
 	$(VERILATOR) $(LINT_FLAGS) --top-module we_reg $(RTL)
 	$(VERILATOR) $(LINT_FLAGS) --top-module cpu $(RTL)
 
-.PHONY: all lint $(TESTS)
+cocotbunit:
+	make sim MODULE=copra.integration.autostub,regfile_cocotb
+
+.PHONY: first sv lint $(TESTS) cocotbunit
 
 include $(shell cocotb-config --makefiles)/Makefile.sim
