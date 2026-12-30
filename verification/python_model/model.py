@@ -27,7 +27,7 @@ class Memory:
             if rl[i]:
                 if self.size > addr + i:
                     result |= self.data[addr + i] << i * 8
-                else: raise Exception("Read lanes exceed memory bound")
+                else: raise Exception(f"Read lanes exceed memory bound: {self.size} <= {addr} + {i}")
 
         return result & self.mask
 
@@ -102,6 +102,11 @@ def rze(i: int, amount: int):
     i >>= amount
     return i
 
+def sign_extend(i: int, current: int, desired: int) -> int:
+    sign = i & (1 << (current - 1))
+    if not sign: return i
+    return i | (((1 << desired) - 1) ^ ((1 << current) - 1))
+
 # convert 32-bit to signed for comparison
 def to_signed(value: int) -> int:
     value &= 0xffffffff
@@ -126,7 +131,8 @@ class Instruction(ABC):
         opcode = instruction & 0b1111111
         opcodes: dict[int, Callable[[int, CPU], Instruction]] = {
             0b011_0011: R_type,
-            0b001_0011: I_type
+            0b001_0011: I_type,
+            0b000_0011: I_type
         }
         if opcode in opcodes:
             return opcodes[opcode](instruction, cpu)
@@ -227,6 +233,7 @@ class I_type(Instruction):
     def execute(self):
         opcodes: dict[int, Callable[[], None]] = {
             0b001_0011: self.arithmetic,
+            0b000_0011: self.memory,
         }
         if self.opcode in opcodes:
             opcodes[self.opcode]()
@@ -260,6 +267,45 @@ class I_type(Instruction):
                 cpu.R.write(rd, rse(cpu.R.read(rs1), imm))
             else:
                 raise InvalidInstructionError(self.instruction)
+        else:
+            raise InvalidInstructionError(self.instruction)
+        cpu.pc += 4
+
+    def memory(self):
+        cpu = self.cpu
+        rs1 = cpu.R.read(self.rs1)
+        imm = to_signed_immediate(self.imm)
+        rd = self.rd
+        if self.funct3 == 0b000:
+            v = (cpu.data.read(rs1 + imm, 0b1000))
+            cpu.R.write(
+                rd,
+                sign_extend(v, 8, 32)
+            )
+        elif self.funct3 == 0b100:
+            v = (cpu.data.read(rs1 + imm, 0b1000))
+            cpu.R.write(
+                rd,
+                v   # no sign extend, so zero extend
+            )
+        elif self.funct3 == 0b001:
+            v = (cpu.data.read(rs1 + imm, 0b1100))
+            cpu.R.write(
+                rd,
+                sign_extend(v, 16, 32)
+            )
+        elif self.funct3 == 0b101:
+            v = (cpu.data.read(rs1 + imm, 0b1100))
+            cpu.R.write(
+                rd,
+                v   # no sign extend, so zero extend
+            )
+        elif self.funct3 == 0b010:
+            v = (cpu.data.read(rs1 + imm, 0b1111))
+            cpu.R.write(
+                rd,
+                v
+            )
         else:
             raise InvalidInstructionError(self.instruction)
         cpu.pc += 4

@@ -106,12 +106,13 @@ module cpu
     (
         .reset(reset),
         .clk(clk),
-        .write_enable(1'b0),     // no we for ins mem yet
+        .write_enable(1'b0),                // no we for ins mem yet
         .write_data(32'b0),
         .write_loc({ADDR_WIDTH{1'b0}}),
         .write_lanes(4'b0),
         .read_loc(pc_out[ADDR_WIDTH-1:0]),
-        .read_lanes(4'b1111),   // always read entire word
+        .read_lanes(4'b1111),               // always read entire word
+        .se(1'b0),
         .out(ins_out)
     );
 
@@ -125,6 +126,7 @@ module cpu
         .write_lanes(ctrl.ram_wlanes),
         .read_loc(alu_out[ADDR_WIDTH-1:0]), 
         .read_lanes(ctrl.ram_rlanes),
+        .se(ctrl.ram_se),
         .out(ram_out)
     );
 

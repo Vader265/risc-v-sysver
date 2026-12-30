@@ -56,7 +56,31 @@ module decoder
                 ctrl.we.rg = 1;
             end
             MEMORY: begin 
-
+                ctrl.alu1_in = A1_RG1;
+                ctrl.alu2_in = A2_IMM;
+                ctrl.imm = {{20{ins_i.imm[11]}}, ins_i.imm};    // sign-extended immediate
+                ctrl.reg_in = REG_RAM;
+                ctrl.we.rg = 1;
+                case(ins_i.funct3)
+                    3'b000: begin 
+                        ctrl.ram_rlanes = 4'b0001;
+                        ctrl.ram_se     = 1;
+                    end
+                    3'b100: begin 
+                        ctrl.ram_rlanes = 4'b0001; 
+                    end
+                    3'b001: begin 
+                        ctrl.ram_rlanes = 4'b0011; 
+                        ctrl.ram_se     = 1;
+                    end
+                    3'b101: begin 
+                        ctrl.ram_rlanes = 4'b0011; 
+                    end
+                    3'b010: begin 
+                        ctrl.ram_rlanes = 4'b1111; 
+                    end
+                    default: ctrl.ram_rlanes = 4'b0;
+                endcase
             end
             CONTROL: begin 
 

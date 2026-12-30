@@ -13,6 +13,7 @@ module memory
     input   logic [3:0]                 write_lanes,
     input   logic [ADDR_WIDTH-1:0]      read_loc,
     input   logic [3:0]                 read_lanes,
+    input   logic                       se,
     output  logic [31:0]                out
 );
 
@@ -28,7 +29,7 @@ module memory
     endfunction
 
     initial begin
-        if (INS) $readmemh("program.hex", mem);
+        if (INS) $readmemh("programs/program.hex", mem);
     end
 
     always_ff @(posedge clk or negedge reset) begin
@@ -49,15 +50,36 @@ module memory
     end
 
     always_comb begin 
-        integer i;
-        logic [ADDR_WIDTH:0] r_target;
+        integer                 i;
+        logic [ADDR_WIDTH:0]    r_target;
+        logic [31:0]            out_before_se;
+        logic                   sign;
+        logic [1:0]             sign_idx;
+
+        casez (read_lanes)
+            4'b1??? : sign_idx = 2'd3;
+            4'b01?? : sign_idx = 2'd2;
+            4'b001? : sign_idx = 2'd1;
+            default : sign_idx = 2'd0;
+        endcase
+
         out = 0;
+        out_before_se = 0;
         r_target = 0;
         for (i = 0; i < 4; i = i + 1) begin 
             if (read_lanes[i]) begin 
                 r_target = sum_write_width(read_loc, 3'(i));
-                if (!r_target[ADDR_WIDTH]) out[i*8 +: 8] = mem[r_target[ADDR_WIDTH-1:0]];
-                else out[i*8 +: 8] = 8'hxx;
+                if (!r_target[ADDR_WIDTH]) out_before_se[i*8 +: 8] = mem[r_target[ADDR_WIDTH-1:0]];
+                else out_before_se[i*8 +: 8] = 8'hxx;
+            end
+        end
+
+        sign = out_before_se[sign_idx * 8 + 7];
+        if (!se) out = out_before_se;
+        else begin 
+            for (i = 0; i < 32; i = i + 1) begin 
+                if (i > sign_idx * 8 + 7) out[i] = sign;
+                else out[i] = out_before_se[i];
             end
         end
     end

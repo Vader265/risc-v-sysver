@@ -36,6 +36,7 @@ package types;
         logic           clr_zero;       // for JALR
         logic [3:0]     ram_wlanes; 
         logic [3:0]     ram_rlanes; 
+        logic           ram_se; 
     } ctrl_signal_t;
 
     typedef struct packed {
